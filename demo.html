@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battery Lab Demo</title>
+<!-- Local copy first (works offline in the classroom), CDN as fallback -->
+<script src="vendor/chart.umd.min.js"></script>
+<script>window.Chart || document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"><\/script>');</script>
+<style>
+:root {
+  --paper: #efe6d2;
+  --paper2: #e6dbc2;
+  --surface: #fbf8f0;
+  --ink: #2b2417;
+  --ink-light: #574c38;
+  --brass: #b08d3c;
+  --brass-d: #7d6325;
+  --line: #c9b98f;
+  --line-d: #b2a072;
+  --G: #2e7d32;
+  --R: #c62828;
+  --mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: Georgia, 'Times New Roman', serif;
+  padding: 16px 16px 60px;
+  line-height: 1.45;
+}
+.wrap { max-width: 1280px; margin: 0 auto; }
+
+header.top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+h1 { margin: 0; font-size: 25px; letter-spacing: .04em; text-transform: uppercase; color: var(--brass-d); }
+.subtitle { font-family: var(--mono); font-size: 13px; color: var(--ink-light); }
+.full-link { font-family: var(--mono); font-size: 13px; font-weight: bold; color: var(--brass-d); }
+
+.tab-bar {
+  display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+  background: var(--paper2); border: 1.5px solid var(--brass); border-radius: 6px;
+  padding: 8px 12px; margin-bottom: 12px; box-shadow: 0 2px 0 var(--brass-d);
+}
+.tab-btn {
+  font-family: var(--mono); font-size: 13px; font-weight: bold; letter-spacing: .05em; text-transform: uppercase;
+  padding: 7px 14px; border-radius: 4px; border: 1px solid var(--brass);
+  background: rgba(255,255,255,.45); color: var(--ink); cursor: pointer;
+}
+.tab-btn:hover { background: rgba(176,141,60,.25); }
+.tab-btn.active { background: var(--brass-d); color: #fff; border-color: var(--brass-d); }
+.kbd-hint { margin-left: auto; font-family: var(--mono); font-size: 11.5px; color: var(--ink-light); }
+
+.kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+.kpi {
+  background: rgba(255,255,255,.5); border: 1.5px solid var(--brass); border-radius: 5px;
+  padding: 8px 14px; cursor: pointer;
+}
+.kpi:hover { background: rgba(255,255,255,.75); }
+.lbl { font-family: var(--mono); font-size: 11px; font-weight: bold; letter-spacing: .08em; text-transform: uppercase; color: var(--brass-d); }
+.kpi .val { font-family: var(--mono); font-size: 26px; font-weight: bold; line-height: 1.2; }
+.kpi .sub, .tile .s, .stat .s { font-family: var(--mono); font-size: 12px; color: var(--ink-light); }
+
+.card {
+  background: var(--paper2); border: 2px solid var(--brass); border-radius: 6px;
+  padding: 14px 16px; margin-bottom: 16px; box-shadow: 0 2px 0 var(--brass-d);
+}
+h2 { margin: 0 0 10px; font-family: var(--mono); font-size: 14.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--brass-d); }
+h3 { margin: 0 0 6px; font-family: var(--mono); font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); }
+
+.chart-box { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; position: relative; height: 380px; }
+.h-dispatch { height: 560px; }
+.h-short { height: 300px; }
+.h-mini { height: 150px; margin-top: 8px; }
+.h-publish { height: 230px; }
+.h-tall { height: 440px; }
+
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.row .sp { flex: 1; }
+.ctl-lbl { font-family: var(--mono); font-size: 12px; font-weight: bold; color: var(--brass-d); }
+button {
+  font-family: var(--mono); font-size: 12.5px; font-weight: bold; padding: 6px 12px; border-radius: 4px;
+  border: 1px solid var(--brass-d); background: transparent; color: var(--ink); cursor: pointer;
+}
+button:hover { background: rgba(176,141,60,.18); }
+button.on { background: var(--brass-d); color: #fff; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: 4px 0 0 4px; }
+.seg button:last-child { border-radius: 0 4px 4px 0; border-left: none; }
+select {
+  font-family: var(--mono); font-size: 13px; padding: 6px 8px; max-width: 100%;
+  background: rgba(255,255,255,.7); border: 1.5px solid var(--brass); border-radius: 4px; color: var(--ink);
+}
+input[type=range] { width: 100%; accent-color: var(--brass-d); }
+
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
+.tile { background: rgba(255,255,255,.55); border: 1px solid var(--line-d); border-radius: 5px; padding: 8px 12px; }
+.tile .v { font-family: var(--mono); font-size: 24px; font-weight: bold; line-height: 1.25; }
+
+.legend { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; font-family: var(--mono); font-size: 12.5px; margin: 2px 0 8px; }
+.legend i { display: inline-block; vertical-align: middle; margin-right: 7px; }
+.legend .ln { width: 28px; height: 0; border-top: 3px solid var(--ink); }
+.legend .ln.dash { border-top: 3px dashed #9a7a2c; }
+.legend .sq { width: 14px; height: 14px; border-radius: 3px; }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.side { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.stat { background: rgba(255,255,255,.55); border: 1.5px solid var(--brass); border-radius: 6px; padding: 10px 14px; }
+.big { font-family: var(--mono); font-size: 34px; font-weight: bold; line-height: 1.2; }
+.big.good { color: var(--G); }
+
+.flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 6px; }
+.flow-step {
+  background: rgba(255,255,255,.55); border: 1.5px solid var(--brass); border-radius: 6px;
+  padding: 14px; position: relative; font-size: 14px;
+}
+.flow-step .n { display: block; font-family: var(--mono); font-size: 13px; font-weight: bold; letter-spacing: .1em; text-transform: uppercase; color: var(--brass-d); margin-bottom: 6px; }
+.flow-step:not(:last-child)::after {
+  content: '\25B6'; position: absolute; right: -12px; top: 50%; transform: translateY(-50%);
+  color: var(--brass-d); font-size: 12px;
+}
+
+.pill {
+  font-family: var(--mono); font-size: 12px; font-weight: bold; padding: 3px 9px; border-radius: 999px;
+  border: 1px solid var(--line-d); background: rgba(255,255,255,.6); display: inline-block; white-space: nowrap;
+}
+.pill.ok { background: rgba(46,125,50,.14); border-color: var(--G); color: var(--G); }
+.pill.warn { background: rgba(138,42,26,.12); border-color: #8a2a1a; color: #8a2a1a; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+
+.xbtn { padding: 8px 14px; font-size: 13.5px; }
+.xbtn .badge { font-size: 11px; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--G); color: #fff; }
+.xbtn .badge:empty { display: none; }
+
+details { margin-top: 10px; }
+summary { cursor: pointer; font-family: var(--mono); font-size: 12px; font-weight: bold; color: var(--brass-d); }
+.table-wrap { overflow-x: auto; margin-top: 8px; border: 1px solid var(--line); border-radius: 4px; background: rgba(255,255,255,.45); }
+table.rt { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; }
+table.rt th, table.rt td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+table.rt th { background: rgba(176,141,60,.18); color: var(--brass-d); text-transform: uppercase; letter-spacing: .05em; }
+table.rt .num { text-align: right; }
+
+.muted { font-family: var(--mono); font-size: 12px; color: var(--ink-light); margin-top: 8px; }
+.nt { text-transform: none; }
+.controls {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px 18px;
+  background: rgba(255,255,255,.35); border: 1px solid var(--line); border-radius: 5px; padding: 10px 14px; margin-bottom: 10px;
+}
+.ctl { display: flex; flex-direction: column; gap: 5px; font-family: var(--mono); font-size: 11.5px; font-weight: bold; color: var(--brass-d); }
+.ctl span { display: flex; justify-content: space-between; gap: 6px; }
+.ctl b { color: var(--ink); }
+.stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.stats > div { background: rgba(255,255,255,.55); border: 1px solid var(--line-d); border-radius: 5px; padding: 6px 10px; font-family: var(--mono); }
+.stats .k { font-size: 11px; color: var(--ink-light); }
+.stats .v { font-size: 16px; font-weight: bold; }
+@media (max-width: 1100px) { .controls { grid-template-columns: repeat(3, minmax(0, 1fr)); } .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.no-chart { display: flex; align-items: center; justify-content: center; height: 100%; font-style: italic; color: var(--ink-light); }
+
+@media (max-width: 900px) {
+  .grid2, .side, .tiles, .kpi-row { grid-template-columns: 1fr; }
+  .flow { grid-template-columns: 1fr; }
+  .controls, .stats { grid-template-columns: 1fr 1fr; }
+  .flow-step:not(:last-child)::after { content: '\25BC'; right: 50%; top: auto; bottom: -15px; transform: translateX(50%); }
+  .kbd-hint { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <h1>Texas Grid Battery Lab</h1>
+      <div class="subtitle" id="subtitle">ML price forecasting → battery dispatch → walk-forward backtest · HB_NORTH</div>
+    </div>
+    <a class="full-link" href="index.html">Full dashboard ↗</a>
+  </header>
+
+  <nav class="tab-bar">
+    <button type="button" class="tab-btn" data-tab="start">0. Start Here</button>
+    <button type="button" class="tab-btn" data-tab="sim">1. What-If Dispatch</button>
+    <button type="button" class="tab-btn" data-tab="backtest">2. Backtest Results</button>
+    <button type="button" class="tab-btn" data-tab="ablation">3. Forecast &amp; Leakage Audit</button>
+    <button type="button" class="tab-btn" data-tab="hyp">4. Hypotheses</button>
+    <span class="kbd-hint">← → to switch tabs</span>
+  </nav>
+
+  <div class="kpi-row" id="kpiRow"></div>
+
+  <!-- 0. START HERE -->
+  <section id="tab-start" class="tab-content">
+    <div class="card">
+      <h2>Pipeline</h2>
+      <div class="flow">
+        <div class="flow-step"><span class="n">1 · Collect</span>ERCOT hourly prices, load / wind / solar forecasts, weather. Only forecasts published <b>before 09:45 D-1</b>.</div>
+        <div class="flow-step"><span class="n">2 · Forecast</span>Tomorrow's 24 hourly prices: naive rules vs <b>Lasso</b> and <b>GBM</b>, walk-forward.</div>
+        <div class="flow-step"><span class="n">3 · Optimize</span>LP picks charge / discharge hours <i>for the forecast</i>.</div>
+        <div class="flow-step"><span class="n">4 · Settle</span>That locked plan is paid at the <b>actual</b> prices.</div>
+        <div class="flow-step"><span class="n">5 · Score</span>Revenue ÷ perfect-foresight revenue = <b>capture</b>.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 1. WHAT-IF DISPATCH -->
+  <section id="tab-sim" class="tab-content">
+    <div class="card">
+      <h2>When to charge and discharge: one real day</h2>
+      <div class="row">
+        <select id="simDate" aria-label="Market day"></select>
+        <span class="ctl-lbl">Shading:</span>
+        <span class="seg">
+          <button type="button" id="btnBandFc" class="on">Model plan</button>
+          <button type="button" id="btnBandOr">Perfect foresight</button>
+        </span>
+        <span class="sp"></span>
+        <button type="button" id="btnShock">Surprise: midday crash to −$15</button>
+        <button type="button" id="btnReset">Reset</button>
+      </div>
+
+      <div class="controls">
+        <label class="ctl"><span>Power <b id="lblPower">100 MW</b></span><input type="range" id="paramPower" min="20" max="400" step="10" value="100"></label>
+        <label class="ctl"><span>Duration <b id="lblDur">2.0 h</b></span><input type="range" id="paramDur" min="1" max="6" step="0.5" value="2"></label>
+        <label class="ctl"><span>Round-trip eff. <b id="lblRte">85%</b></span><input type="range" id="paramRte" min="70" max="98" step="1" value="85"></label>
+        <label class="ctl"><span>Wear cost <b id="lblDegr">$0/MWh</b></span><input type="range" id="paramDegr" min="0" max="25" step="1" value="0"></label>
+        <label class="ctl"><span>Volatility <b id="lblMult">1.0×</b></span><input type="range" id="paramMult" min="0" max="3" step="0.1" value="1"></label>
+        <label class="ctl"><span>Cycle limit <b id="lblCyc">1.0 / day</b></span><input type="range" id="paramCyc" min="0.5" max="3" step="0.5" value="1"></label>
+      </div>
+
+      <div class="tiles">
+        <div class="tile"><div class="lbl">Model plan earned</div><div class="v" id="revFc">—</div><div class="s">planned on the GBM forecast</div></div>
+        <div class="tile"><div class="lbl">Perfect foresight</div><div class="v" id="revOr">—</div><div class="s">planned on actual prices</div></div>
+        <div class="tile"><div class="lbl">Capture</div><div class="v" id="capV">—</div><div class="s" id="capS"></div></div>
+      </div>
+
+      <div class="legend">
+        <span><i class="ln"></i>Actual price</span>
+        <span><i class="ln dash"></i>GBM forecast (made D-1)</span>
+        <span><i class="sq" style="background:#1e6bc4"></i>Charge</span>
+        <span><i class="sq" style="background:#2e7d32"></i>Discharge</span>
+      </div>
+      <div class="chart-box h-dispatch"><canvas id="dispatchChart"></canvas></div>
+      <div class="lbl" id="statsFor" style="margin-top:12px">Stats · model plan</div>
+      <div class="stats" id="simStats"></div>
+    </div>
+  </section>
+
+  <!-- 2. BACKTEST RESULTS -->
+  <section id="tab-backtest" class="tab-content">
+    <div class="card">
+      <h2 id="btTitle">Strategy comparison</h2>
+      <div class="grid2">
+        <div>
+          <h3>Capture of perfect-foresight revenue · 95% CI</h3>
+          <div class="chart-box h-short"><canvas id="captureChart"></canvas></div>
+        </div>
+        <div>
+          <h3>Daily gain vs persistence · 95% CI</h3>
+          <div class="chart-box h-short"><canvas id="gainChart"></canvas></div>
+        </div>
+      </div>
+      <div class="muted" id="baselineNote"></div>
+      <details>
+        <summary>Exact numbers</summary>
+        <div class="table-wrap">
+          <table class="rt">
+            <thead><tr><th>Strategy</th><th class="num">$/MW-yr</th><th class="num">Capture</th><th class="num">95% CI</th><th class="num">Gain vs persistence</th><th>Significant?</th><th class="num">Kendall τ</th></tr></thead>
+            <tbody id="stratBody"></tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:6px">
+        <h2 style="margin:0">Over time</h2>
+        <span class="sp"></span>
+        <span class="seg" id="perfBtns">
+          <button type="button" data-m="rev" class="on">Cumulative revenue</button>
+          <button type="button" data-m="month">Monthly capture</button>
+        </span>
+      </div>
+      <div class="chart-box"><canvas id="perfChart"></canvas></div>
+      <div id="oracleMonthBox" style="display:none">
+        <div class="chart-box h-mini"><canvas id="oracleMonthChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Forecast accuracy (hourly, HB_NORTH)</h2>
+      <div class="grid2">
+        <div>
+          <h3>Dollar error · lower is better</h3>
+          <div class="chart-box h-short"><canvas id="errChart"></canvas></div>
+        </div>
+        <div>
+          <h3>Hour ranking (Kendall <span class="nt">τ</span>) · higher is better</h3>
+          <div class="chart-box h-short"><canvas id="tauChart"></canvas></div>
+        </div>
+      </div>
+      <div class="pills" id="dmRow"></div>
+      <details>
+        <summary>Exact numbers</summary>
+        <div class="table-wrap">
+          <table class="rt">
+            <thead><tr><th>Model</th><th class="num">MAE $/MWh</th><th class="num">RMSE $/MWh</th><th class="num">Worst miss</th><th class="num">Kendall τ</th><th class="num">DM p vs 7-day avg</th></tr></thead>
+            <tbody id="fcBody"></tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- 3. FORECAST & LEAKAGE AUDIT -->
+  <section id="tab-ablation" class="tab-content">
+    <div class="card">
+      <h2>Feature ablation: capture lost when an input group is removed</h2>
+      <div class="chart-box"><canvas id="ablationChart"></canvas></div>
+    </div>
+
+    <div class="card">
+      <h2>Leakage checks</h2>
+      <div class="grid2" style="margin-bottom:14px">
+        <div class="stat">
+          <div class="lbl">Placebo: fundamentals shuffled between days</div>
+          <div class="big" id="placeboBig">—</div>
+          <div class="s" id="placeboSub"></div>
+        </div>
+        <div class="stat">
+          <div class="lbl">Forecasts used that were published after the 09:45 cutoff</div>
+          <div class="big good">0</div>
+          <div class="s">0 same-day actuals in features · 5 / 5 lag spot-checks · 24,912 hourly rows</div>
+        </div>
+      </div>
+      <h3>Publish time of sampled forecast vintages (day before delivery)</h3>
+      <div class="chart-box h-publish"><canvas id="publishChart"></canvas></div>
+    </div>
+  </section>
+
+  <!-- 4. HYPOTHESES -->
+  <section id="tab-hyp" class="tab-content">
+    <div class="card">
+      <h2>H2 · Hour order vs dollar error: which predicts lost money?</h2>
+      <div class="row" id="h2Btns">
+        <span class="ctl-lbl">X axis:</span>
+        <button type="button" class="xbtn on" data-x="tau"><b>Kendall τ</b> <span class="rho"></span><span class="badge"></span></button>
+        <button type="button" class="xbtn" data-x="mae"><b>MAE</b> <span class="rho"></span><span class="badge"></span></button>
+      </div>
+      <div class="chart-box h-tall"><canvas id="rankChart"></canvas></div>
+    </div>
+
+    <div class="card">
+      <h2>H3 · Lost money is concentrated in a few days (GBM)</h2>
+      <div class="side">
+        <div class="chart-box"><canvas id="lorenzChart"></canvas></div>
+        <div class="stack">
+          <div class="stat">
+            <div class="lbl">Worst <span id="lorenzPctLbl">10%</span> of days</div>
+            <input type="range" id="lorenzPct" min="1" max="50" step="1" value="10" aria-label="Share of worst days">
+            <div class="big" id="h3Big">—</div>
+            <div class="s">of all money lost vs perfect foresight</div>
+          </div>
+          <div class="stat">
+            <div class="lbl">10 worst days alone</div>
+            <div class="big" id="h3Worst10">—</div>
+            <div class="s" id="h3Worst10Sub"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Value of forecast accuracy: truth + random noise <span class="nt">σ</span></h2>
+      <div class="side">
+        <div class="chart-box"><canvas id="vocChart"></canvas></div>
+        <div class="stack">
+          <div class="stat">
+            <div class="lbl">Noise <span class="nt">σ</span> = <span id="vocLbl">$10</span>/MWh</div>
+            <input type="range" id="vocSlider" min="1" max="160" step="1" value="10" aria-label="Noise sigma">
+            <div class="big" id="vocCap">—</div>
+            <div class="s">capture</div>
+          </div>
+          <div class="stat">
+            <div class="lbl">Equivalent random noise</div>
+            <div class="s" id="vocEquiv" style="font-size:13.5px;color:var(--ink);margin-top:4px"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+  'use strict';
+  const D = window.TEXAS_GRID_DATA || {};
+  const HAS_CHART = typeof window.Chart !== 'undefined';
+  const $ = id => document.getElementById(id);
+  const MONO = "ui-monospace, 'Cascadia Code', Consolas, monospace";
+  const INK = '#2b2417', INK_L = '#574c38', GRID = 'rgba(43,36,23,0.08)';
+  // Strategy colours validated for colour-blind separation (brass / blue / rose); Oracle is a dashed grey bound.
+  const C = { gbm: '#9a7a2c', pers: '#1e6bc4', lasso: '#b0306a', oracle: '#574c38', charge: '#1e6bc4', dis: '#2e7d32', red: '#c62828', muted: '#cdbf9c' };
+
+  if (HAS_CHART) {
+    Chart.defaults.font.family = MONO;
+    Chart.defaults.font.size = 12;
+    Chart.defaults.color = INK_L;
+    Chart.defaults.animation = false;
+    Chart.defaults.maintainAspectRatio = false;
+    Chart.defaults.plugins.legend.labels.color = INK;
+    Chart.defaults.plugins.tooltip.backgroundColor = 'rgba(43,36,23,0.94)';
+    Chart.defaults.plugins.tooltip.padding = 10;
+    Chart.defaults.plugins.tooltip.titleFont = { family: MONO, size: 12.5, weight: 'bold' };
+    Chart.defaults.plugins.tooltip.bodyFont = { family: MONO, size: 12 };
+    Chart.defaults.plugins.tooltip.footerFont = { family: MONO, size: 12, weight: 'bold' };
+  }
+
+  const S = {
+    ORACLE:             { label: 'Perfect foresight', short: 'Oracle', color: C.oracle, dash: [6, 5] },
+    S6_gbm_opt:         { label: 'GBM', short: 'GBM', color: C.gbm },
+    S3_persistence_opt: { label: 'Persistence', short: 'Persistence', color: C.pers },
+    S6_lasso_opt:       { label: 'Lasso', short: 'Lasso', color: C.lasso }
+  };
+  const FOCUS = ['ORACLE', 'S6_gbm_opt', 'S3_persistence_opt', 'S6_lasso_opt'];
+  const OTHER = { S6_ens_opt: 'Ensemble', S5_avg7_opt: '7-day avg', S4_weekly_naive_opt: 'weekly naive', S1_fixed_windows: 'fixed windows', S2_yesterday_rule: 'yesterday rule' };
+
+  // ---------------------------------------------------------------- helpers
+  const ok = v => v !== undefined && v !== null && v !== -999 && !Number.isNaN(v);
+  const money = (v, dec = 0) => {
+    if (!ok(v)) return '—';
+    const s = Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    return (v < 0 ? '−$' : '$') + s;
+  };
+  const signedMoney = (v, dec = 0) => (v > 0 ? '+' : '') + money(v, dec);
+  const pct = (v, dec = 1) => ok(v) ? (v * 100).toFixed(dec) + '%' : '—';
+  const pts = (v, dec = 1) => ok(v) ? ((v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v * 100).toFixed(dec) + ' pts') : '—';
+  const num = (v, dec = 2) => ok(v) ? v.toFixed(dec) : '—';
+  const fmtM = v => '$' + v.toFixed(2) + 'M';
+  const hh = h => String(h).padStart(2, '0') + ':00';
+  const fmtT = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.round(m % 60)).padStart(2, '0');
+  const byStrat = (arr, k) => (arr || []).find(x => x.strategy === k) || {};
+  const sum = a => a.reduce((s, x) => s + x, 0);
+  const mean = a => a.length ? sum(a) / a.length : NaN;
+  const signed2 = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2);
+
+  function ranks(a) {
+    const idx = a.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]);
+    const r = new Array(a.length);
+    let i = 0;
+    while (i < idx.length) {
+      let j = i;
+      while (j + 1 < idx.length && idx[j + 1][0] === idx[i][0]) j++;
+      const avg = (i + j) / 2;
+      for (let k = i; k <= j; k++) r[idx[k][1]] = avg;
+      i = j + 1;
+    }
+    return r;
+  }
+  function pearson(x, y) {
+    const mx = mean(x), my = mean(y);
+    let sxy = 0, sxx = 0, syy = 0;
+    for (let i = 0; i < x.length; i++) {
+      const a = x[i] - mx, b = y[i] - my;
+      sxy += a * b; sxx += a * a; syy += b * b;
+    }
+    return sxy / Math.sqrt(sxx * syy);
+  }
+  const spearman = (x, y) => pearson(ranks(x), ranks(y));
+
+  function hourRanges(flags) {
+    const out = [];
+    let start = -1;
+    for (let h = 0; h <= flags.length; h++) {
+      if (h < flags.length && flags[h]) { if (start < 0) start = h; }
+      else if (start >= 0) { out.push(`${hh(start)}–${hh(h)}`); start = -1; }
+    }
+    return out.length ? out.join(', ') : 'none';
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
+  }
+
+  // Log axes: keep only the given round values as ticks/grid lines
+  const logTicks = vals => ax => { ax.ticks = vals.filter(v => v >= ax.min && v <= ax.max).map(v => ({ value: v })); };
+
+  const charts = {};
+  function makeChart(key, canvasId, cfg) {
+    const el = $(canvasId);
+    if (!el) return null;
+    if (!HAS_CHART) {
+      el.parentElement.innerHTML = '<div class="no-chart">Chart library could not load.</div>';
+      return null;
+    }
+    if (charts[key]) charts[key].destroy();
+    charts[key] = new Chart(el, cfg);
+    return charts[key];
+  }
+
+  // ---------------------------------------------------------------- shared chart plugins
+  // 95% CI whiskers on horizontal bars: dataset.ci = [[lo, hi] | null, ...]
+  const whiskers = {
+    id: 'whiskers',
+    afterDatasetsDraw(chart) {
+      const { ctx } = chart, xs = chart.scales.x;
+      chart.data.datasets.forEach((ds, di) => {
+        if (!ds.ci || !chart.isDatasetVisible(di)) return;
+        chart.getDatasetMeta(di).data.forEach((el, i) => {
+          const ci = ds.ci[i];
+          if (!ci) return;
+          const x0 = xs.getPixelForValue(ci[0]), x1 = xs.getPixelForValue(ci[1]), y = el.y, cap = 8;
+          ctx.save();
+          ctx.strokeStyle = INK; ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x0, y); ctx.lineTo(x1, y);
+          ctx.moveTo(x0, y - cap); ctx.lineTo(x0, y + cap);
+          ctx.moveTo(x1, y - cap); ctx.lineTo(x1, y + cap);
+          ctx.stroke();
+          ctx.restore();
+        });
+      });
+    }
+  };
+
+  // Value label just past the end of each horizontal bar: dataset.valFmt(v, i) -> string
+  const valLabels = {
+    id: 'valLabels',
+    afterDatasetsDraw(chart) {
+      const { ctx } = chart;
+      chart.data.datasets.forEach((ds, di) => {
+        if (!ds.valFmt || !chart.isDatasetVisible(di)) return;
+        chart.getDatasetMeta(di).data.forEach((el, i) => {
+          const v = ds.data[i];
+          if (v === null || v === undefined) return;
+          const txt = ds.valFmt(v, i);
+          if (!txt) return;
+          const neg = v < 0;
+          ctx.save();
+          ctx.font = `bold 12px ${MONO}`; ctx.fillStyle = INK; ctx.textBaseline = 'middle';
+          ctx.textAlign = neg ? 'right' : 'left';
+          ctx.fillText(txt, el.x + (neg ? -6 : 6), el.y);
+          ctx.restore();
+        });
+      });
+    }
+  };
+
+  // Label inside the bar, at its base: dataset.inLabel(v, i), dataset.inColor(i)
+  const inLabels = {
+    id: 'inLabels',
+    afterDatasetsDraw(chart) {
+      const { ctx } = chart;
+      chart.data.datasets.forEach((ds, di) => {
+        if (!ds.inLabel || !chart.isDatasetVisible(di)) return;
+        chart.getDatasetMeta(di).data.forEach((el, i) => {
+          const txt = ds.inLabel(ds.data[i], i);
+          if (!txt) return;
+          ctx.save();
+          ctx.font = `bold 13px ${MONO}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+          ctx.fillStyle = ds.inColor ? ds.inColor(i) : '#fff';
+          ctx.fillText(txt, el.base + 10, el.y);
+          ctx.restore();
+        });
+      });
+    }
+  };
+
+  // Reference lines; labels sit above the plot (x lines) or just above the line (y lines)
+  const refLines = lines => ({
+    id: 'refLines',
+    afterDatasetsDraw(chart) {
+      const { ctx, chartArea: a } = chart;
+      lines.forEach(L => {
+        const p = chart.scales[L.axis === 'x' ? 'x' : 'y'].getPixelForValue(L.value);
+        ctx.save();
+        ctx.strokeStyle = L.color || INK_L; ctx.lineWidth = L.width || 1.5;
+        ctx.setLineDash(L.dash || [6, 4]);
+        ctx.beginPath();
+        if (L.axis === 'x') { ctx.moveTo(p, a.top); ctx.lineTo(p, a.bottom); }
+        else { ctx.moveTo(a.left, p); ctx.lineTo(a.right, p); }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        if (L.label) {
+          ctx.font = `bold 12px ${MONO}`; ctx.fillStyle = INK; ctx.textBaseline = 'bottom';
+          if (L.axis === 'x') {
+            ctx.textAlign = L.align === 'right' ? 'right' : 'left';
+            ctx.fillText(L.label, p + (L.align === 'right' ? -5 : 5), a.top - 4);
+          } else {
+            ctx.textAlign = 'right';
+            ctx.fillText(L.label, a.right - 6, p - 4);
+          }
+        }
+        ctx.restore();
+      });
+    }
+  });
+
+  // Direct labels at the right end of each line (de-overlapped): dataset.endLabel
+  const endLabels = {
+    id: 'endLabels',
+    afterDatasetsDraw(chart) {
+      const { ctx, chartArea: a } = chart;
+      const items = [];
+      chart.data.datasets.forEach((ds, i) => {
+        if (!ds.endLabel || !chart.isDatasetVisible(i)) return;
+        let j = ds.data.length - 1;
+        while (j >= 0 && (ds.data[j] === null || ds.data[j] === undefined)) j--;
+        if (j < 0) return;
+        items.push({ y: chart.getDatasetMeta(i).data[j].y, txt: ds.endLabel, color: ds.borderColor, dash: ds.borderDash && ds.borderDash.length });
+      });
+      items.sort((p, q) => p.y - q.y);
+      for (let i = 1; i < items.length; i++) if (items[i].y - items[i - 1].y < 17) items[i].y = items[i - 1].y + 17;
+      ctx.save();
+      ctx.font = `bold 12px ${MONO}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      items.forEach(it => {
+        ctx.strokeStyle = it.color; ctx.lineWidth = 3; ctx.setLineDash(it.dash ? [4, 3] : []);
+        ctx.beginPath(); ctx.moveTo(a.right + 6, it.y); ctx.lineTo(a.right + 18, it.y); ctx.stroke();
+        ctx.fillStyle = INK; ctx.fillText(it.txt, a.right + 23, it.y);
+      });
+      ctx.restore();
+    }
+  };
+
+  // ---------------------------------------------------------------- headline numbers
+  const N = D.summary_hb_north || [];
+  const gbm = byStrat(N, 'S6_gbm_opt'), pers = byStrat(N, 'S3_persistence_opt'), orc = byStrat(N, 'ORACLE');
+  const ablFull = (D.ablation || []).find(a => a.variant === 'full') || {};
+  const placebo = (D.ablation || []).find(a => a.variant.includes('PLACEBO')) || {};
+
+  function renderKpis() {
+    const pG = byStrat(D.paired, 'S6_gbm_opt');
+    const k = [
+      { tab: 'backtest', lbl: 'GBM capture', val: pct(gbm.capture_of_oracle), sub: `of perfect-foresight revenue · ${orc.days} days` },
+      { tab: 'backtest', lbl: 'Gain vs persistence', val: `${signedMoney(pG.mean_daily_gain)}/day`, sub: `95% CI ${money(pG.ci_low)} – ${money(pG.ci_high)} · significant` },
+      { tab: 'ablation', lbl: 'Placebo test', val: pts(placebo.capture_change_vs_full), sub: `shuffled fundamentals: ${pct(ablFull.capture_of_oracle)} → ${pct(placebo.capture_of_oracle)}` }
+    ];
+    $('kpiRow').innerHTML = k.map(x => `
+      <div class="kpi" data-tab="${x.tab}">
+        <div class="lbl">${x.lbl}</div>
+        <div class="val">${x.val}</div>
+        <div class="sub">${x.sub}</div>
+      </div>`).join('');
+    $('kpiRow').querySelectorAll('.kpi').forEach(c => c.addEventListener('click', () => showTab(c.dataset.tab)));
+  }
+
+  // ---------------------------------------------------------------- tabs
+  const TABS = ['start', 'sim', 'backtest', 'ablation', 'hyp'];
+  let current = 'start';
+  const RENDER = {
+    start() {},
+    sim() { runSimulation(); },
+    backtest() { renderStrategyCharts(); renderPerf(); renderAccuracy(); },
+    ablation() { renderAblation(); renderPublish(); },
+    hyp() { renderRank(); renderLorenz(); renderVoc(); }
+  };
+  function showTab(id) {
+    if (!TABS.includes(id)) id = 'start';
+    current = id;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+    document.querySelectorAll('.tab-content').forEach(c => { c.style.display = c.id === 'tab-' + id ? 'block' : 'none'; });
+    try { history.replaceState(null, '', '#' + id); } catch (e) { /* file:// */ }
+    requestAnimationFrame(() => RENDER[id]());
+  }
+  document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  document.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const t = e.target;
+    if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return;
+    const i = TABS.indexOf(current);
+    if (e.key === 'ArrowRight' && i < TABS.length - 1) showTab(TABS[i + 1]);
+    if (e.key === 'ArrowLeft' && i > 0) showTab(TABS[i - 1]);
+  });
+
+  // ---------------------------------------------------------------- 1. dispatch
+  // Same battery as the backtest: 100 MW x 2 h, RTE 85%, no wear cost, <= 1 cycle/day.
+  const SIM_DEFAULTS = { paramPower: 100, paramDur: 2, paramRte: 85, paramDegr: 0, paramMult: 1, paramCyc: 1 };
+  function readSim() {
+    const P = +$('paramPower').value, dur = +$('paramDur').value, rte = +$('paramRte').value / 100,
+          degr = +$('paramDegr').value, mult = +$('paramMult').value, cap = +$('paramCyc').value;
+    $('lblPower').textContent = `${P} MW`;
+    $('lblDur').textContent = `${dur.toFixed(1)} h`;
+    $('lblRte').textContent = `${Math.round(rte * 100)}%`;
+    $('lblDegr').textContent = `$${degr}/MWh`;
+    $('lblMult').textContent = `${mult.toFixed(1)}×`;
+    $('lblCyc').textContent = `${cap.toFixed(1)} / day`;
+    return { P, dur, E: P * dur, rte, degr, mult, cap };
+  }
+  // Stretch each hour's distance from the daily mean (mean kept); 0 = flat prices
+  const stretch = (arr, k) => { const m = mean(arr); return arr.map(p => m + k * (p - m)); };
+  const N_LEVELS = 80;
+  let negShock = false, bandPlan = 'fc', sim = null;
+
+  function dpSchedule(prices, P, E, eta, penalty) {
+    const T = prices.length;
+    const step = E / (N_LEVELS - 1);
+    const kUp = Math.floor((P * eta) / step + 1e-9);
+    const kDn = Math.floor((P / eta) / step + 1e-9);
+    let V = new Float64Array(N_LEVELS).fill(-Infinity);
+    V[0] = 0;
+    const parents = [];
+    for (let t = 0; t < T; t++) {
+      const nv = new Float64Array(N_LEVELS).fill(-Infinity);
+      const par = new Int16Array(N_LEVELS);
+      const p = prices[t];
+      for (let i = 0; i < N_LEVELS; i++) {
+        const vi = V[i];
+        if (vi === -Infinity) continue;
+        const jLo = Math.max(0, i - kDn), jHi = Math.min(N_LEVELS - 1, i + kUp);
+        for (let j = jLo; j <= jHi; j++) {
+          const delta = (j - i) * step;
+          const cf = delta >= 0 ? -p * (delta / eta) : (p - penalty) * (-delta * eta);
+          const tot = vi + cf;
+          if (tot > nv[j]) { nv[j] = tot; par[j] = i; }
+        }
+      }
+      parents.push(par);
+      V = nv;
+    }
+    const traj = new Array(T + 1);
+    traj[T] = 0;
+    for (let t = T - 1; t >= 0; t--) traj[t] = parents[t][traj[t + 1]];
+    const c = [], d = [];
+    for (let t = 0; t < T; t++) {
+      const delta = (traj[t + 1] - traj[t]) * step;
+      c.push(delta > 0 ? delta / eta : 0);
+      d.push(delta < 0 ? -delta * eta : 0);
+    }
+    return { c, d };
+  }
+
+  // Enforce the daily cycle cap with a Lagrangian price on discharge (bisection)
+  function planDay(planPrices, P, E, eta, degr, cap) {
+    let best = dpSchedule(planPrices, P, E, eta, degr);
+    if (sum(best.d) / E <= cap + 1e-6) return best;
+    let lo = 0, hi = Math.max(...planPrices.map(Math.abs)) * 2 + 50;
+    for (let it = 0; it < 16; it++) {
+      const mid = (lo + hi) / 2;
+      const s = dpSchedule(planPrices, P, E, eta, degr + mid);
+      if (sum(s.d) / E <= cap + 1e-6) { hi = mid; best = s; } else lo = mid;
+    }
+    if (sum(best.d) / E > cap + 1e-6) best = dpSchedule(planPrices, P, E, eta, degr + hi);
+    return best;
+  }
+
+  function settle(s, actual, degr) {
+    let rev = 0, cM = 0, dM = 0, cW = 0, dW = 0;
+    for (let t = 0; t < actual.length; t++) {
+      rev += actual[t] * (s.d[t] - s.c[t]) - degr * s.d[t];
+      cM += s.c[t]; dM += s.d[t]; cW += actual[t] * s.c[t]; dW += actual[t] * s.d[t];
+    }
+    return { rev, cM, dM, avgC: cM > 0 ? cW / cM : NaN, avgD: dM > 0 ? dW / dM : NaN };
+  }
+
+  function populateDates() {
+    const profs = D.sim_profiles || {};
+    const keys = Object.keys(profs).sort((a, b) => profs[b].spread - profs[a].spread);
+    $('simDate').innerHTML = keys.map(k => `<option value="${k}">${k} · ${profs[k].description}</option>`).join('');
+    if (profs['2024-08-06']) $('simDate').value = '2024-08-06';   // clean textbook day as the default
+  }
+
+  function actionAt(plan, h) {
+    const c = plan.c[h], d = plan.d[h];
+    if (c > 0.5 && c >= d) return ['c', c];
+    if (d > 0.5) return ['d', d];
+    return [null, 0];
+  }
+  const RGB = { c: '30,107,196', d: '46,125,50' };
+  const STRIP_H = 26, STRIP_GAP = 8;
+  const actText = (plan, h) => { const [k, mw] = actionAt(plan, h); return k === 'c' ? `charge ${Math.round(mw)} MW` : k === 'd' ? `discharge ${Math.round(mw)} MW` : 'idle'; };
+
+  // Shaded charge/discharge columns + labels above the plot + two schedule strips below the hour axis
+  const dispatchPlugin = {
+    id: 'dispatchExtras',
+    beforeDatasetsDraw(chart) {
+      if (!sim) return;
+      const { ctx, chartArea: a, scales: { x } } = chart;
+      const w = x.getPixelForValue(1) - x.getPixelForValue(0);
+      const plan = sim.plans[bandPlan];
+      ctx.save();
+      for (let h = 0; h < 24; h++) {
+        const [k, mw] = actionAt(plan, h);
+        if (!k) continue;
+        ctx.fillStyle = `rgba(${RGB[k]},${(0.10 + 0.16 * Math.min(1, mw / sim.P)).toFixed(3)})`;
+        ctx.fillRect(x.getPixelForValue(h) - w / 2, a.top, w, a.bottom - a.top);
+      }
+      ctx.restore();
+    },
+    afterDraw(chart) {
+      if (!sim) return;
+      const { ctx, chartArea: a, scales: { x } } = chart;
+      const w = x.getPixelForValue(1) - x.getPixelForValue(0);
+      ctx.save();
+
+      // Block labels above the plot
+      const plan = sim.plans[bandPlan];
+      const blocks = [];
+      for (let h = 0; h < 24; h++) {
+        const [k] = actionAt(plan, h);
+        if (!k) continue;
+        const last = blocks[blocks.length - 1];
+        if (last && last.k === k && last.h1 === h - 1) last.h1 = h; else blocks.push({ k, h0: h, h1: h });
+      }
+      ctx.font = `bold 12px ${MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      let lastRight = -Infinity;
+      blocks.forEach(b => {
+        const cx = (x.getPixelForValue(b.h0) + x.getPixelForValue(b.h1)) / 2;
+        const txt = b.k === 'c' ? 'CHARGE' : 'DISCHARGE';
+        const tw = ctx.measureText(txt).width + 16;
+        const left = Math.max(a.left, Math.min(cx - tw / 2, a.right - tw));
+        if (left < lastRight + 4) return;
+        const y = a.top - 16;
+        ctx.fillStyle = `rgb(${RGB[b.k]})`;
+        roundRect(ctx, left, y - 11, tw, 22, 11); ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.fillText(txt, left + tw / 2, y + 0.5);
+        lastRight = left + tw;
+      });
+
+      // Schedule strips: model plan vs perfect-foresight plan, hour by hour
+      const y0 = x.bottom + 10;
+      [['Model plan', 'fc'], ['Perfect foresight', 'or']].forEach(([lbl, key], r) => {
+        const y = y0 + r * (STRIP_H + STRIP_GAP);
+        const p = sim.plans[key];
+        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        ctx.font = `${key === bandPlan ? 'bold ' : ''}12.5px ${MONO}`; ctx.fillStyle = INK;
+        ctx.fillText(lbl, a.left - 12, y + STRIP_H / 2);
+        for (let h = 0; h < 24; h++) {
+          const [k, mw] = actionAt(p, h);
+          ctx.fillStyle = k ? `rgba(${RGB[k]},${(0.35 + 0.65 * Math.min(1, mw / sim.P)).toFixed(3)})` : 'rgba(43,36,23,0.07)';
+          roundRect(ctx, x.getPixelForValue(h) - w / 2 + 1.5, y, w - 3, STRIP_H, 3); ctx.fill();
+        }
+        if (key === bandPlan) {
+          ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+          roundRect(ctx, a.left - 2, y - 2, a.right - a.left + 4, STRIP_H + 4, 4); ctx.stroke();
+        }
+      });
+      ctx.restore();
+    }
+  };
+
+  function runSimulation() {
+    const prof = (D.sim_profiles || {})[$('simDate').value];
+    if (!prof) return;
+    const SIM = readSim();
+    const eta = Math.sqrt(SIM.rte);
+    const actual = stretch(prof.actual_prices, SIM.mult).map((p, h) => (negShock && h >= 11 && h <= 15) ? -15 : p);
+    const fc = stretch(prof.forecast_prices || prof.actual_prices, SIM.mult);
+    const planOr = planDay(actual, SIM.P, SIM.E, eta, SIM.degr, SIM.cap);
+    const planFc = planDay(fc, SIM.P, SIM.E, eta, SIM.degr, SIM.cap);
+    const rOr = settle(planOr, actual, SIM.degr), rFc = settle(planFc, actual, SIM.degr);
+    const capture = rOr.rev > 1e-6 ? rFc.rev / rOr.rev : NaN;
+    sim = { actual, fc, plans: { fc: planFc, or: planOr }, P: SIM.P };
+
+    $('revFc').textContent = money(rFc.rev);
+    $('revOr').textContent = money(rOr.rev);
+    $('capV').textContent = ok(capture) ? pct(capture) : '—';
+    $('capS').textContent = ok(capture) ? `${money(rOr.rev - rFc.rev)} lost to forecast error` : 'no profitable trade';
+
+    // Stats for the plan selected by the Shading toggle
+    const r = bandPlan === 'fc' ? rFc : rOr;
+    const be = ok(r.avgC) ? r.avgC / SIM.rte + SIM.degr : NaN;
+    const perMWh = v => ok(v) ? `${money(v, 2)}/MWh` : '—';
+    $('statsFor').textContent = `Stats · ${bandPlan === 'fc' ? 'model plan' : 'perfect-foresight plan'}`;
+    $('simStats').innerHTML = [
+      ['Battery capacity', `${SIM.E.toLocaleString()} MWh`],
+      ['Energy charged (bought)', `${Math.round(r.cM).toLocaleString()} MWh`],
+      ['Energy discharged (sold)', `${Math.round(r.dM).toLocaleString()} MWh`],
+      ['Equivalent cycles', (r.dM / SIM.E).toFixed(2)],
+      ['Day revenue', money(r.rev)],
+      ['Avg charge price', perMWh(r.avgC)],
+      ['Avg discharge price', perMWh(r.avgD)],
+      ['Realized spread', ok(r.avgC) && ok(r.avgD) ? perMWh(r.avgD - r.avgC) : '—'],
+      ['Break-even sell price', perMWh(be)],
+      ['Wear cost', money(SIM.degr * r.dM)]
+    ].map(([k, v]) => `<div><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+
+    const yMax = Math.max(...actual, ...fc) * 1.08;
+    const ch = charts.dispatch;
+    if (ch && ch.canvas && ch.canvas.isConnected) {   // update in place so sliders stay smooth
+      ch.data.datasets[0].data = actual.map(v => +v.toFixed(2));
+      ch.data.datasets[1].data = fc.map(v => +v.toFixed(2));
+      ch.options.scales.y.suggestedMax = yMax;
+      ch.update('none');
+      return;
+    }
+    const labels = actual.map((_, h) => String(h).padStart(2, '0'));
+    makeChart('dispatch', 'dispatchChart', {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Actual price', data: actual.map(v => +v.toFixed(2)), borderColor: INK, backgroundColor: INK, borderWidth: 2.5,
+            pointRadius: 3.5, pointHoverRadius: 6, pointBackgroundColor: INK, pointBorderColor: '#fff', pointBorderWidth: 1.5 },
+          { label: 'GBM forecast', data: fc.map(v => +v.toFixed(2)), borderColor: C.gbm, backgroundColor: C.gbm, borderWidth: 2.5,
+            borderDash: [7, 5], pointRadius: 0, pointHoverRadius: 5 }
+        ]
+      },
+      plugins: [dispatchPlugin],
+      options: {
+        layout: { padding: { top: 32, right: 8, bottom: 2 * STRIP_H + STRIP_GAP + 16 } },
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: {
+            title: items => `${hh(items[0].dataIndex)}–${hh(items[0].dataIndex + 1)}`,
+            label: c => `${c.dataset.label}: ${money(c.parsed.y, 2)}/MWh`,
+            footer: items => [`Model plan: ${actText(sim.plans.fc, items[0].dataIndex)}`, `Perfect foresight: ${actText(sim.plans.or, items[0].dataIndex)}`]
+          } }
+        },
+        scales: {
+          x: { offset: true, grid: { display: false }, ticks: { color: INK, maxRotation: 0, autoSkip: false, font: { size: 12 } },
+               title: { display: true, text: 'Hour of day', color: INK_L } },
+          y: { beginAtZero: true, suggestedMax: yMax, grid: { color: GRID }, ticks: { callback: v => money(v), font: { size: 12 } },
+               title: { display: true, text: 'Price ($/MWh)', color: INK_L },
+               afterFit: s => { s.width = Math.max(s.width, 150); } }
+        }
+      }
+    });
+  }
+
+  function setBandBtns() {
+    $('btnBandFc').classList.toggle('on', bandPlan === 'fc');
+    $('btnBandOr').classList.toggle('on', bandPlan === 'or');
+  }
+  function bindSim() {
+    $('simDate').addEventListener('change', runSimulation);
+    Object.keys(SIM_DEFAULTS).forEach(id => $(id).addEventListener('input', runSimulation));
+    $('btnReset').addEventListener('click', () => {
+      Object.entries(SIM_DEFAULTS).forEach(([id, v]) => { $(id).value = v; });
+      negShock = false; bandPlan = 'fc';
+      $('btnShock').classList.remove('on');
+      $('btnShock').textContent = 'Surprise: midday crash to −$15';
+      setBandBtns(); runSimulation();
+    });
+    $('btnBandFc').addEventListener('click', () => { bandPlan = 'fc'; setBandBtns(); runSimulation(); });
+    $('btnBandOr').addEventListener('click', () => { bandPlan = 'or'; setBandBtns(); runSimulation(); });
+    $('btnShock').addEventListener('click', () => {
+      negShock = !negShock;
+      $('btnShock').classList.toggle('on', negShock);
+      $('btnShock').textContent = negShock ? 'Midday crash ON (11:00–16:00 at −$15)' : 'Surprise: midday crash to −$15';
+      runSimulation();
+    });
+  }
+
+  // ---------------------------------------------------------------- 2. backtest
+  function renderStrategyCharts() {
+    const rows = FOCUS.map(k => ({ k, s: byStrat(N, k) }));
+    makeChart('capture', 'captureChart', {
+      type: 'bar',
+      data: {
+        labels: rows.map(r => [S[r.k].label, `${money(r.s.revenue_per_mw_year)}/MW-yr`]),
+        datasets: [{
+          label: 'Capture',
+          data: rows.map(r => +(r.s.capture_of_oracle * 100).toFixed(1)),
+          backgroundColor: rows.map(r => r.k === 'ORACLE' ? 'rgba(87,76,56,0.14)' : S[r.k].color),
+          borderColor: rows.map(r => r.k === 'ORACLE' ? C.oracle : S[r.k].color),
+          borderWidth: 1.5, borderRadius: 4, borderSkipped: 'start', barPercentage: 0.72,
+          ci: rows.map(r => r.k === 'ORACLE' ? null : [r.s.capture_ci_low * 100, r.s.capture_ci_high * 100]),
+          inLabel: (v, i) => rows[i].k === 'ORACLE' ? '100% · ceiling' : `${v.toFixed(1)}%`,
+          inColor: i => rows[i].k === 'ORACLE' ? INK : '#fff'
+        }]
+      },
+      plugins: [whiskers, inLabels],
+      options: {
+        indexAxis: 'y',
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => {
+          const r = rows[c.dataIndex];
+          return r.k === 'ORACLE' ? 'Ceiling (perfect foresight)' : [`Capture ${pct(r.s.capture_of_oracle)}`, `95% CI ${pct(r.s.capture_ci_low)} – ${pct(r.s.capture_ci_high)}`];
+        } } } },
+        scales: {
+          x: { min: 0, max: 100, grid: { color: GRID }, ticks: { callback: v => v + '%' } },
+          y: { grid: { display: false }, ticks: { color: INK, font: { size: 12.5, weight: 'bold' } } }
+        }
+      }
+    });
+
+    const pr = ['S6_gbm_opt', 'S6_lasso_opt'].map(k => ({ k, p: byStrat(D.paired, k) }));
+    const pO = byStrat(D.paired, 'ORACLE');
+    const lo = Math.min(...pr.map(r => r.p.ci_low)), hi = Math.max(pO.mean_daily_gain, ...pr.map(r => r.p.ci_high));
+    const verdict = p => !p.significant ? 'not significant' : p.mean_daily_gain > 0 ? '✓ significantly better' : '✗ significantly worse';
+    makeChart('gain', 'gainChart', {
+      type: 'bar',
+      data: {
+        labels: pr.map(r => [S[r.k].label, `${signedMoney(r.p.mean_daily_gain)}/day`, verdict(r.p)]),
+        datasets: [{
+          label: 'Daily gain vs persistence',
+          data: pr.map(r => +r.p.mean_daily_gain.toFixed(0)),
+          backgroundColor: pr.map(r => S[r.k].color),
+          borderRadius: 4, borderSkipped: 'start', barPercentage: 0.6,
+          ci: pr.map(r => [r.p.ci_low, r.p.ci_high])
+        }]
+      },
+      plugins: [whiskers, refLines([
+        { axis: 'x', value: 0, color: INK, dash: [], width: 2, label: 'persistence', align: 'right' },
+        { axis: 'x', value: pO.mean_daily_gain, color: C.oracle, label: `perfect foresight ${signedMoney(pO.mean_daily_gain)}`, align: 'right' }
+      ])],
+      options: {
+        indexAxis: 'y',
+        layout: { padding: { top: 22, right: 6 } },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => {
+          const p = pr[c.dataIndex].p;
+          return [`${signedMoney(p.mean_daily_gain)}/day vs persistence`, `95% CI ${money(p.ci_low)} to ${money(p.ci_high)}`];
+        } } } },
+        scales: {
+          x: { min: Math.floor((lo - 250) / 500) * 500, max: Math.ceil((hi + 150) / 500) * 500, grid: { color: GRID },
+               ticks: { callback: v => signedMoney(v) }, title: { display: true, text: '$ per day, 100 MW battery' } },
+          y: { grid: { display: false }, ticks: { color: INK, font: { size: 12.5, weight: 'bold' } } }
+        }
+      }
+    });
+  }
+
+  function renderStrategyTable() {
+    const days = orc.days || (D.daily || []).length;
+    const daily = D.daily || [];
+    $('btTitle').textContent = `Strategy comparison · HB_NORTH · ${days} walk-forward days${daily.length ? ` (${daily[0].date} → ${daily[daily.length - 1].date})` : ''}`;
+    $('baselineNote').textContent = 'Also run: ' + Object.entries(OTHER).map(([k, n]) => `${n} ${pct(byStrat(N, k).capture_of_oracle)}`).join(' · ');
+    $('stratBody').innerHTML = FOCUS.map(k => {
+      const s = byStrat(N, k), p = byStrat(D.paired, k), isRef = k === 'S3_persistence_opt';
+      const gain = isRef ? 'reference' : `${signedMoney(p.mean_daily_gain)}/day [${money(p.ci_low)}, ${money(p.ci_high)}]`;
+      const sig = isRef ? '—' : p.significant ? (p.mean_daily_gain > 0 ? '<span class="pill ok">Yes, better</span>' : '<span class="pill warn">Yes, worse</span>') : '<span class="pill">Not proven</span>';
+      return `<tr>
+        <td style="font-weight:bold">${S[k].label}</td>
+        <td class="num">${money(s.revenue_per_mw_year)}</td>
+        <td class="num">${pct(s.capture_of_oracle)}</td>
+        <td class="num">${k === 'ORACLE' ? '—' : `[${pct(s.capture_ci_low)}, ${pct(s.capture_ci_high)}]`}</td>
+        <td class="num">${gain}</td>
+        <td>${sig}</td>
+        <td class="num">${num(s.kendall_tau, 3)}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  let perfMetric = 'rev';
+  function renderPerf() {
+    const daily = D.daily || [];
+    if (!daily.length) return;
+    const isRev = perfMetric === 'rev';
+    $('oracleMonthBox').style.display = isRev ? 'none' : 'block';
+    const cm = D.capture_m || [];
+    let labels, datasets;
+    if (isRev) {
+      const last = daily[daily.length - 1];
+      labels = daily.map(d => d.date);
+      datasets = FOCUS.map(k => ({
+        label: S[k].label, data: daily.map(d => d['cum_' + k]),
+        borderColor: S[k].color, backgroundColor: S[k].color, borderDash: S[k].dash || [],
+        borderWidth: k === 'S6_gbm_opt' ? 3.2 : 2, pointRadius: 0, pointHoverRadius: 4,
+        endLabel: `${S[k].short} ${fmtM(last['cum_' + k])}`
+      }));
+    } else {
+      labels = cm.map(x => x.month);
+      datasets = FOCUS.map(k => ({
+        label: S[k].label, data: cm.map(x => k === 'ORACLE' ? 100 : ok(x[k]) ? +(x[k] * 100).toFixed(1) : null),
+        borderColor: S[k].color, backgroundColor: S[k].color, borderDash: S[k].dash || [],
+        borderWidth: k === 'S6_gbm_opt' ? 3.2 : 2, pointRadius: k === 'ORACLE' ? 0 : 3, pointHoverRadius: 5, tension: 0.15,
+        endLabel: k === 'ORACLE' ? 'Oracle 100%' : S[k].short
+      }));
+    }
+    const RIGHT = isRev ? 170 : 110;
+    makeChart('perf', 'perfChart', {
+      type: 'line',
+      data: { labels, datasets },
+      plugins: [endLabels],
+      options: {
+        layout: { padding: { right: RIGHT } },
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'top', align: 'start', labels: { boxWidth: 26, boxHeight: 3, font: { size: 12.5 } } },
+          tooltip: { itemSort: (a, b) => b.parsed.y - a.parsed.y, callbacks: { label: c => `${c.dataset.label}: ${isRev ? fmtM(c.parsed.y) : c.parsed.y + '%'}` } }
+        },
+        scales: {
+          x: { offset: !isRev, grid: { display: false }, ticks: { maxTicksLimit: isRev ? 10 : 15, maxRotation: 0 } },
+          y: { suggestedMax: isRev ? undefined : 100, grid: { color: GRID }, ticks: { callback: v => isRev ? `$${v}M` : `${v}%` },
+               title: { display: true, text: isRev ? 'Cumulative revenue (100 MW)' : 'Monthly capture' },
+               afterFit: s => { s.width = 80; } }
+        }
+      }
+    });
+    if (!isRev) {
+      makeChart('oracleMonth', 'oracleMonthChart', {
+        type: 'bar',
+        data: { labels, datasets: [{ label: 'Perfect-foresight $/day', data: cm.map(x => x.oracle_mean_usd_per_day), backgroundColor: 'rgba(125,99,37,0.45)', borderRadius: 3 }] },
+        options: {
+          layout: { padding: { right: RIGHT } },
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${money(c.parsed.y)}/day available` } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { maxTicksLimit: 15, maxRotation: 0 } },
+            y: { grid: { color: GRID }, ticks: { maxTicksLimit: 4, callback: v => `$${Math.round(v / 1000)}k` },
+                 title: { display: true, text: '$/day available' }, afterFit: s => { s.width = 80; } }
+          }
+        }
+      });
+    }
+  }
+
+  const FC_NAMES = { gbm: 'GBM', ens: 'Ensemble', lasso: 'Lasso', avg7: '7-day avg', persistence: 'Persistence', weekly_naive: 'Weekly naive' };
+  const fcSorted = () => (D.forecast_metrics || []).slice().sort((a, b) => b.kendall_tau - a.kendall_tau);
+
+  function renderAccuracy() {
+    const fm = fcSorted();
+    const labels = fm.map(x => FC_NAMES[x.model] || x.model);
+    const tickFont = c => ({ family: MONO, size: 12.5, weight: fm[c.index] && fm[c.index].model === 'gbm' ? 'bold' : 'normal' });
+    const maxRmse = Math.max(...fm.map(x => x.RMSE));
+    makeChart('err', 'errChart', {
+      type: 'bar',
+      data: { labels, datasets: [
+        { label: 'MAE', data: fm.map(x => +x.MAE.toFixed(2)), backgroundColor: C.gbm, borderRadius: 3, borderSkipped: 'start', valFmt: v => v.toFixed(1) },
+        { label: 'RMSE', data: fm.map(x => +x.RMSE.toFixed(1)), backgroundColor: 'rgba(154,122,44,0.28)', borderColor: C.gbm, borderWidth: 1, borderRadius: 3, borderSkipped: 'start', valFmt: v => v.toFixed(0) }
+      ] },
+      plugins: [valLabels],
+      options: {
+        indexAxis: 'y',
+        plugins: { legend: { position: 'top', align: 'start', labels: { boxWidth: 14, font: { size: 12.5 } } },
+                   tooltip: { callbacks: { label: c => `${c.dataset.label}: ${money(c.parsed.x, 2)}/MWh` } } },
+        scales: {
+          x: { min: 0, max: Math.ceil(maxRmse * 1.15 / 10) * 10, grid: { color: GRID }, ticks: { callback: v => '$' + v }, title: { display: true, text: '$/MWh' } },
+          y: { grid: { display: false }, ticks: { color: INK, font: tickFont } }
+        }
+      }
+    });
+    makeChart('tau', 'tauChart', {
+      type: 'bar',
+      data: { labels, datasets: [{
+        label: 'Kendall τ', data: fm.map(x => +x.kendall_tau.toFixed(3)),
+        backgroundColor: fm.map(x => x.model === 'gbm' ? C.gbm : C.muted), borderRadius: 3, borderSkipped: 'start', barPercentage: 0.7,
+        valFmt: v => v.toFixed(3)
+      }] },
+      plugins: [valLabels],
+      options: {
+        indexAxis: 'y',
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `τ ${c.parsed.x.toFixed(3)} · ${Math.round((1 + c.parsed.x) / 2 * 100)}% of hour pairs in the right order` } } },
+        scales: {
+          x: { min: 0, max: 1, grid: { color: GRID }, ticks: { stepSize: 0.2 } },
+          y: { grid: { display: false }, ticks: { color: INK, font: tickFont } }
+        }
+      }
+    });
+  }
+
+  function renderAccuracyTable() {
+    const fm = fcSorted();
+    $('dmRow').innerHTML = '<span class="ctl-lbl">Diebold–Mariano vs 7-day avg:</span>' + fm.filter(x => x.model !== 'avg7' && ok(x.DM_vs_avg7_p)).map(x => {
+      const p = x.DM_vs_avg7_p, sig = p < 0.05, better = x.DM_vs_avg7_stat < 0;
+      const ptxt = p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(3)}`;
+      return `<span class="pill ${sig ? (better ? 'ok' : 'warn') : ''}">${FC_NAMES[x.model]} ${ptxt} ${sig ? (better ? '✓ better' : '✗ worse') : '· n.s.'}</span>`;
+    }).join('');
+    $('fcBody').innerHTML = fm.map(x => `<tr>
+      <td style="font-weight:bold">${FC_NAMES[x.model] || x.model}</td>
+      <td class="num">${num(x.MAE)}</td>
+      <td class="num">${num(x.RMSE)}</td>
+      <td class="num">${money(x.worst_abs_error)}</td>
+      <td class="num">${num(x.kendall_tau, 3)}</td>
+      <td class="num">${x.model === 'avg7' ? 'reference' : ok(x.DM_vs_avg7_p) ? (x.DM_vs_avg7_p < 0.001 ? '&lt; 0.001' : x.DM_vs_avg7_p.toFixed(3)) : '—'}</td>
+    </tr>`).join('');
+  }
+
+  // ---------------------------------------------------------------- 3. ablation & leakage
+  const ABL = {
+    PLACEBO_shuffled_fundamentals: 'Placebo (shuffled)',
+    prices_and_calendar_only: 'Prices + calendar only',
+    no_wind_forecast: 'No wind forecast',
+    no_solar_forecast: 'No solar forecast',
+    no_net_load_features: 'No net-load features',
+    no_load_forecast: 'No load forecast',
+    no_actual_lags: 'No lagged actuals',
+    no_weather: 'No weather'
+  };
+
+  function renderAblation() {
+    const ab = (D.ablation || []).filter(a => a.variant !== 'full').slice().sort((a, b) => a.capture_change_vs_full - b.capture_change_vs_full);
+    const colorOf = a => a.variant.includes('PLACEBO') ? C.red : a.variant === 'no_wind_forecast' ? C.gbm : C.muted;
+    const minV = Math.min(...ab.map(a => a.capture_change_vs_full * 100));
+    makeChart('ablation', 'ablationChart', {
+      type: 'bar',
+      data: {
+        labels: ab.map(a => ABL[a.variant] || a.variant.replace(/_/g, ' ')),
+        datasets: [{
+          label: 'Capture change vs full model', data: ab.map(a => +(a.capture_change_vs_full * 100).toFixed(2)),
+          backgroundColor: ab.map(colorOf), borderRadius: 4, borderSkipped: 'start', barPercentage: 0.72,
+          valFmt: v => v > -0.05 ? '≈ 0' : `−${Math.abs(v).toFixed(1)} pts`
+        }]
+      },
+      plugins: [valLabels],
+      options: {
+        indexAxis: 'y',
+        layout: { padding: { right: 46 } },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => {
+          const a = ab[c.dataIndex];
+          return [`Capture ${pct(a.capture_of_oracle)} (${pts(a.capture_change_vs_full)})`, `τ ${num(a.kendall_tau, 3)} · MAE ${money(a.MAE, 2)}`];
+        } } } },
+        scales: {
+          x: { min: Math.floor(minV - 1.5), max: 0, grid: { color: GRID }, ticks: { callback: v => v < 0 ? `−${Math.abs(v)} pts` : '0' },
+               title: { display: true, text: 'Capture lost vs full GBM model (percentage points)' } },
+          y: { grid: { display: false }, ticks: { color: INK, font: c => ({ family: MONO, size: 13, weight: c.index < 3 ? 'bold' : 'normal' }) } }
+        }
+      }
+    });
+    $('placeboBig').textContent = `${pct(ablFull.capture_of_oracle)} → ${pct(placebo.capture_of_oracle)}`;
+    const pco = (D.ablation || []).find(a => a.variant === 'prices_and_calendar_only') || {};
+    $('placeboSub').textContent = `full model → placebo · price-only model: ${pct(pco.capture_of_oracle)}`;
+  }
+
+  function renderPublish() {
+    const tod = s => { const t = s.slice(11, 16).split(':'); return +t[0] * 60 + +t[1]; };
+    const NAMES = { wind_forecast_asof: 'Wind forecast', solar_forecast_asof: 'Solar forecast', load_forecast_asof: 'Load forecast' };
+    const groups = {};
+    (D.audit || []).forEach(a => { (groups[a.dataset] = groups[a.dataset] || []).push(a); });
+    const rows = Object.keys(groups).map(k => {
+      const g = groups[k];
+      const margins = g.map(a => (new Date(a.cutoff_local.replace(' ', 'T')) - new Date(a.publish_local.replace(' ', 'T'))) / 60000);
+      const latest = Math.max(...g.map(a => tod(a.publish_local)));
+      return { name: NAMES[k] || k, latest, cut: tod(g[0].cutoff_local), minMargin: Math.min(...margins), n: g.length,
+               onTime: margins.filter(m => m > 0).length, days: g.map(a => a.target_day) };
+    }).sort((a, b) => a.latest - b.latest);
+    if (!rows.length) return;
+    const cut = rows[0].cut;
+    const xMin = Math.floor((Math.min(...rows.map(r => r.latest)) - 25) / 15) * 15;
+    const publishLabels = {
+      id: 'publishLabels',
+      afterDatasetsDraw(chart) {
+        const { ctx } = chart;
+        chart.getDatasetMeta(0).data.forEach((el, i) => {
+          const r = rows[i];
+          const txt = `${Math.round(r.minMargin)} min early · ${r.onTime}/${r.n} samples`;
+          ctx.save();
+          ctx.font = `bold 12.5px ${MONO}`; ctx.textBaseline = 'middle';
+          const tw = ctx.measureText(txt).width;
+          const left = Math.min(el.x, el.base), right = Math.max(el.x, el.base);
+          if (right - left > tw + 16) { ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(txt, (left + right) / 2, el.y); }
+          else { ctx.fillStyle = INK; ctx.textAlign = 'right'; ctx.fillText(txt, left - 8, el.y); }
+          ctx.restore();
+        });
+      }
+    };
+    makeChart('publish', 'publishChart', {
+      type: 'bar',
+      data: { labels: rows.map(r => r.name), datasets: [{
+        label: 'Publish → cutoff', data: rows.map(r => [r.latest, r.cut]),
+        backgroundColor: 'rgba(46,125,50,0.8)', borderRadius: 4, borderSkipped: false, barPercentage: 0.62
+      }] },
+      plugins: [refLines([
+        { axis: 'x', value: cut, color: C.red, dash: [], width: 2.5, label: `${fmtT(cut)} cutoff`, align: 'right' },
+        { axis: 'x', value: 600, color: INK_L, label: '10:00 bids close', align: 'left' }
+      ]), publishLabels],
+      options: {
+        indexAxis: 'y',
+        layout: { padding: { top: 22 } },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => {
+          const r = rows[c.dataIndex];
+          return [`Published by ${fmtT(r.latest)} on D-1 · cutoff ${fmtT(r.cut)}`, `Sampled delivery days:`, r.days.slice(0, 3).join(', '), r.days.slice(3).join(', ')];
+        } } } },
+        scales: {
+          x: { min: xMin, max: 630, grid: { color: GRID }, ticks: { stepSize: 15, callback: v => fmtT(v) },
+               title: { display: true, text: 'Time published, day before delivery (Central)' } },
+          y: { grid: { display: false }, ticks: { color: INK, font: { size: 13, weight: 'bold' } } }
+        }
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- 4. hypotheses
+  let h2x = 'tau';
+  function renderRank() {
+    const r = D.rank_scatter || [];
+    if (!r.length) return;
+    const reg = r.map(p => p.regret);
+    const rho = { tau: spearman(r.map(p => p.tau), reg), mae: spearman(r.map(p => p.mae), reg) };
+    const stronger = Math.abs(rho.tau) >= Math.abs(rho.mae) ? 'tau' : 'mae';
+    document.querySelectorAll('#h2Btns .xbtn').forEach(b => {
+      const k = b.dataset.x;
+      b.classList.toggle('on', k === h2x);
+      b.querySelector('.rho').textContent = `ρ = ${signed2(rho[k])}`;
+      b.querySelector('.badge').textContent = k === stronger ? 'stronger' : '';
+    });
+    const isTau = h2x === 'tau';
+    makeChart('rank', 'rankChart', {
+      type: 'scatter',
+      data: { datasets: [{
+        label: 'One day (GBM)',
+        data: r.map(p => ({ x: p[h2x], y: Math.max(1, p.regret), date: p.date, reg: p.regret })),
+        backgroundColor: 'rgba(154,122,44,0.40)', borderColor: 'rgba(125,99,37,0.85)', borderWidth: 1, pointRadius: 4, pointHoverRadius: 7
+      }] },
+      options: {
+        plugins: {
+          legend: { display: false },
+          title: { display: true, text: `Spearman ρ = ${signed2(rho[h2x])}   (${r.length} days, GBM)`, color: INK, font: { family: MONO, size: 15, weight: 'bold' }, padding: { bottom: 12 } },
+          tooltip: { callbacks: { label: c => `${c.raw.date}: ${isTau ? 'τ ' + c.raw.x.toFixed(2) : 'MAE ' + money(c.raw.x, 2)} → lost ${money(c.raw.reg)}` } }
+        },
+        scales: {
+          x: isTau
+            ? { type: 'linear', grid: { color: GRID }, title: { display: true, text: 'Daily Kendall τ (hour order right →)' } }
+            : { type: 'logarithmic', grid: { color: GRID }, afterBuildTicks: logTicks([0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]), ticks: { callback: v => '$' + v },
+                title: { display: true, text: 'Daily MAE, $/MWh (log scale, bigger error →)' } },
+          y: { type: 'logarithmic', grid: { color: GRID }, afterBuildTicks: logTicks([1, 10, 100, 1e3, 1e4, 1e5, 1e6]), ticks: { callback: v => money(v) },
+               title: { display: true, text: 'Money lost that day vs perfect foresight (log)' } }
+        }
+      }
+    });
+  }
+
+  function lorenzData(k) {
+    const reg = (D.daily || []).map(d => Math.max(0, d.ORACLE - d[k])).sort((a, b) => b - a);
+    const tot = sum(reg);
+    let c = 0;
+    const pts_ = [{ x: 0, y: 0 }];
+    reg.forEach((v, i) => { c += v; pts_.push({ x: (i + 1) / reg.length * 100, y: tot > 0 ? c / tot * 100 : 0 }); });
+    return { pts: pts_, n: reg.length };
+  }
+
+  function renderLorenz() {
+    const k = 'S6_gbm_opt', p = +$('lorenzPct').value;
+    $('lorenzPctLbl').textContent = `${p}%`;
+    const L = lorenzData(k);
+    if (L.n < 2) return;
+    const cutIdx = Math.max(1, Math.round(L.n * p / 100));
+    const pt = L.pts[cutIdx];
+    $('h3Big').textContent = `${pt.y.toFixed(0)}%`;
+    const g = byStrat(D.gap, k);
+    $('h3Worst10').textContent = pct(g.share_of_regret_from_10_worst_days, 0);
+    $('h3Worst10Sub').textContent = `of the money lost over ${L.n} days`;
+    makeChart('lorenz', 'lorenzChart', {
+      type: 'scatter',
+      data: { datasets: [
+        { label: 'GBM', data: L.pts, showLine: true, borderColor: C.gbm, backgroundColor: C.gbm, borderWidth: 3, pointRadius: 0, pointHoverRadius: 0 },
+        { label: 'If losses were spread evenly', data: [{ x: 0, y: 0 }, { x: 100, y: 100 }], showLine: true, borderColor: '#9e9480', backgroundColor: '#9e9480', borderDash: [5, 5], borderWidth: 1.5, pointRadius: 0 },
+        { label: 'guide', data: [{ x: pt.x, y: 0 }, { x: pt.x, y: pt.y }, { x: 0, y: pt.y }], showLine: true, borderColor: 'rgba(43,36,23,0.45)', borderDash: [3, 3], borderWidth: 1.2, pointRadius: 0 },
+        { label: 'marker', data: [{ x: pt.x, y: pt.y }], pointRadius: 7, pointBackgroundColor: INK, pointBorderColor: '#fff', pointBorderWidth: 2 }
+      ] },
+      options: {
+        plugins: {
+          legend: { position: 'top', align: 'start', labels: { boxWidth: 26, boxHeight: 3, filter: it => it.text !== 'guide' && it.text !== 'marker' } },
+          tooltip: { filter: c => c.dataset.label === 'marker', callbacks: { label: c => `Worst ${p}% of days → ${c.parsed.y.toFixed(1)}% of lost money` } }
+        },
+        scales: {
+          x: { min: 0, max: 100, grid: { color: GRID }, ticks: { callback: v => `${v}%` }, title: { display: true, text: 'Share of days, worst first' } },
+          y: { min: 0, max: 100, grid: { color: GRID }, ticks: { callback: v => `${v}%` }, title: { display: true, text: 'Share of total money lost' } }
+        }
+      }
+    });
+  }
+
+  function renderVoc() {
+    const voc = D.voc || [];
+    const curve = voc.filter(v => !v.noise_sigma.startsWith('blend')).map(v => ({ x: +v.noise_sigma, y: v.capture * 100 })).sort((a, b) => a.x - b.x);
+    if (curve.length < 2) return;
+    const capAt = s => {
+      for (let i = 0; i < curve.length - 1; i++) {
+        const a = curve[i], b = curve[i + 1];
+        if (s >= a.x && s <= b.x) return a.y + (s - a.x) / (b.x - a.x) * (b.y - a.y);
+      }
+      return curve[curve.length - 1].y;
+    };
+    const sigmaAt = c => {
+      for (let i = 0; i < curve.length - 1; i++) {
+        const a = curve[i], b = curve[i + 1];
+        if (c <= a.y && c >= b.y) return a.x + (a.y - c) / (a.y - b.y) * (b.x - a.x);
+      }
+      return NaN;
+    };
+    const sigma = +$('vocSlider').value, cap = capAt(sigma);
+    $('vocLbl').textContent = `$${sigma}`;
+    $('vocCap').textContent = `${cap.toFixed(1)}%`;
+    const gC = gbm.capture_of_oracle * 100, pC = pers.capture_of_oracle * 100;
+    const sG = sigmaAt(gC), sP = sigmaAt(pC);
+    $('vocEquiv').innerHTML = `<b>GBM</b> ${gC.toFixed(1)}% ≈ σ $${num(sG, 0)}<br><b>Persistence</b> ${pC.toFixed(1)}% ≈ σ $${num(sP, 0)}`;
+    makeChart('voc', 'vocChart', {
+      type: 'scatter',
+      data: { datasets: [
+        { label: 'Truth + random noise σ', data: curve.filter(p => p.x > 0), showLine: true, borderColor: INK_L, backgroundColor: INK_L, borderWidth: 2.5, pointRadius: 4 },
+        { label: 'marker', data: [{ x: Math.max(1, sigma), y: cap }], pointRadius: 8, pointBackgroundColor: C.red, pointBorderColor: '#fff', pointBorderWidth: 2 }
+      ] },
+      plugins: [refLines([
+        { axis: 'y', value: gC, color: C.gbm, width: 2.5, label: `GBM backtest ${gC.toFixed(1)}%` },
+        { axis: 'y', value: pC, color: C.pers, width: 2.5, label: `Persistence backtest ${pC.toFixed(1)}%` }
+      ])],
+      options: {
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: c => `σ = $${c.parsed.x} → ${c.parsed.y.toFixed(1)}% capture` } }
+        },
+        scales: {
+          x: { type: 'logarithmic', min: 1, max: 200, grid: { color: GRID }, afterBuildTicks: logTicks([1, 2, 5, 10, 20, 40, 80, 160]), ticks: { callback: v => `$${v}` },
+               title: { display: true, text: 'Random noise added to true prices, σ ($/MWh, log scale)' } },
+          y: { min: 25, max: 100, grid: { color: GRID }, ticks: { callback: v => `${v}%` }, title: { display: true, text: 'Capture' } }
+        }
+      }
+    });
+  }
+
+  function bindRest() {
+    $('perfBtns').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      perfMetric = b.dataset.m;
+      $('perfBtns').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.m === perfMetric));
+      renderPerf();
+    }));
+    document.querySelectorAll('#h2Btns .xbtn').forEach(b => b.addEventListener('click', () => { h2x = b.dataset.x; renderRank(); }));
+    $('lorenzPct').addEventListener('input', renderLorenz);
+    $('vocSlider').addEventListener('input', renderVoc);
+  }
+
+  // ---------------------------------------------------------------- init
+  function init() {
+    if (!D.summary_hb_north) {
+      $('kpiRow').innerHTML = '<div class="kpi" style="grid-column:1/-1">data.js failed to load. Open this page from the project folder.</div>';
+      return;
+    }
+    $('subtitle').textContent = `ML price forecasting → battery dispatch → walk-forward backtest · HB_NORTH · ${orc.days} days`;
+    renderKpis();
+    populateDates();
+    bindSim();
+    renderStrategyTable();
+    renderAccuracyTable();
+    bindRest();
+    showTab((location.hash || '').slice(1));
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>

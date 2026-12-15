@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Open Texas Grid Battery Dispatch Dashboard
+#   ./open_dashboard.sh        -> demo.html  (presentation view: ML evidence only)
+#   ./open_dashboard.sh full   -> index.html (full dashboard, for Q&A)
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PORT=8000
@@ -8,7 +10,10 @@ while ! python3 -c "import socket, sys; s = socket.socket(); s.bind(('', int(sys
     PORT=$((PORT + 1))
 done
 
-URL="http://localhost:${PORT}/index.html"
+PAGE="demo.html"
+[ "${1:-}" = "full" ] && PAGE="index.html"
+
+URL="http://localhost:${PORT}/${PAGE}"
 
 # If Python 3 is available, spin up a local HTTP server and open the browser
 if command -v python3 >/dev/null 2>&1; then
@@ -35,8 +40,8 @@ if command -v python3 >/dev/null 2>&1; then
 else
     # Fallback: direct browser open via file URI
     if command -v xdg-open >/dev/null 2>&1; then
-        xdg-open "$DIR/index.html" >/dev/null 2>&1 &
+        xdg-open "$DIR/$PAGE" >/dev/null 2>&1 &
     elif command -v open >/dev/null 2>&1; then
-        open "$DIR/index.html" >/dev/null 2>&1 &
+        open "$DIR/$PAGE" >/dev/null 2>&1 &
     fi
 fi
